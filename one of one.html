@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>one of one</title>
+<meta name="claude:search" content="one of one คือเว็บลงชื่อแข่ง Free Fire โทนขาวดำ เลือกโหมด กรอก UID ดูรายชื่อและคู่แข่งที่ระบบจับให้">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;500;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--fg:#fff;--mute:#999;--line:#333;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Kanit,sans-serif;font-weight:300}
+main{max-width:900px;margin:auto;padding:16px}
+header{text-align:center;position:relative;overflow:hidden;padding:8px 0}
+h1{font-weight:900;font-size:clamp(48px,13vw,110px);margin:0;line-height:1.1}
+.stage{height:150px;perspective:600px;display:grid;place-items:center}
+.cube{width:80px;height:80px;position:relative;transform-style:preserve-3d;animation:spin 9s linear infinite}
+.cube i{position:absolute;inset:0;border:2px solid var(--fg);display:grid;place-items:center;font:900 34px Kanit;background:#0008}
+@keyframes spin{to{transform:rotateX(360deg) rotateY(720deg)}}
+@media(prefers-reduced-motion:reduce){.cube{animation:none;transform:rotateX(-20deg) rotateY(30deg)}}
+button,input{font:500 16px Kanit,sans-serif;border:1px solid var(--fg);background:var(--bg);color:var(--fg);padding:12px}
+button{cursor:pointer}button:disabled{opacity:.4}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;perspective:800px}
+.modes button{height:110px;font-size:22px;font-weight:900;transition:.25s}
+.modes button:hover,.modes button[aria-pressed=true]{background:var(--fg);color:var(--bg);transform:rotateX(8deg) translateZ(18px)}
+form{display:grid;gap:8px;margin:16px 0}
+#match{border:4px double var(--fg);padding:16px;margin:16px 0;text-align:center;font-size:20px}
+li{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+ol{padding-left:24px}.m{color:var(--mute)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="stage" aria-hidden="true"><div class="cube"></div></div>
+  <h1>one of one</h1>
+  <p class="m">เลือกโหมด ใส่ UID รอคู่แข่ง เล่นเอาสนุก ไม่มีค่าสมัคร</p>
+  <button id="snd">เสียง: เปิด</button>
+</header>
+<div id="match" hidden role="status"></div>
+<h2>เลือกโหมด</h2>
+<div class="modes" id="modes"></div>
+<form id="form" hidden>
+  <label for="uid">ใส่ UID Free Fire สำหรับ <b id="picked"></b></label>
+  <input id="uid" inputmode="numeric" pattern="[0-9]{6,14}" maxlength="14" required placeholder="ตัวเลข 6–14 หลัก">
+  <button id="go">ลงชื่อแข่ง</button>
+  <span class="m">UID ของคุณจะแสดงให้คนที่เข้าเว็บเห็น ลงได้ครั้งละ 1 โหมด</span>
+</form>
+<p id="msg" role="status">กำลังเชื่อมต่อ…</p>
+<button id="cancel" hidden>ยกเลิกการลงชื่อ</button>
+<h2 id="lt">รายชื่อผู้สมัคร</h2>
+<ol id="list"></ol>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const MODES=['ลีคโคด้า','ลีกอิสระ','M590 หัว','ดวล 1-1 สไนเปอร์'];
+let mode=MODES[0],players=[],me=null,db=null,last=null,mute=false,ac;
+function beep(n){ if(mute)return; try{ac=ac||new AudioContext();ac.resume();
+  for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.14;
+  o.type='square';o.frequency.value=440+i*220;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.13)}}catch(e){} }
+$('snd').onclick=e=>{mute=!mute;e.target.textContent='เสียง: '+(mute?'ปิด':'เปิด');beep(2)};
+document.querySelector('.cube').append(...['rotateY(0deg)','rotateY(90deg)','rotateY(180deg)','rotateY(-90deg)','rotateX(90deg)','rotateX(-90deg)'].map(r=>{const f=document.createElement('i');f.textContent='1';f.style.transform=r+' translateZ(40px)';return f}));
+MODES.forEach(m=>{const b=document.createElement('button');b.textContent=m;b.onclick=()=>{mode=m;beep(2);$('form').hidden=false;$('picked').textContent=m;render();$('uid').focus()};$('modes').append(b)});
+function render(){
+  [...$('modes').children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===mode));
+  const rows=players.filter(p=>p.mode===mode);
+  $('lt').textContent='รายชื่อ '+mode+' ('+rows.length+' คน)';
+  $('list').replaceChildren(...rows.map((p,i)=>{const li=document.createElement('li'),o=rows[i^1];
+    li.textContent='UID '+p.uid+(p.id===me?' (คุณ)':'')+(o?' เจอกับ UID '+o.uid:' รอคู่แข่ง');return li}));
+  if(!rows.length){const li=document.createElement('li');li.className='m';li.textContent='ยังไม่มีคนลงชื่อ เป็นคนแรกได้เลย';$('list').append(li)}
+  const mine=players.find(p=>p.id===me);
+  $('cancel').hidden=!mine;$('match').hidden=!mine;
+  if(!mine){last=null;return}
+  const same=players.filter(p=>p.mode===mine.mode),o=same[same.indexOf(mine)^1];
+  $('match').textContent=o?'จับคู่ได้แล้ว! '+mine.mode+' คู่แข่งคือ UID '+o.uid:'ลงชื่อ '+mine.mode+' แล้ว กำลังรอคู่แข่ง…';
+  const now=o?o.uid:null;
+  if(now&&now!==last){beep(5);navigator.vibrate&&navigator.vibrate([200,100,200]);document.title='จับคู่ได้แล้ว! one of one'}
+  last=now;
+}
+$('form').onsubmit=async e=>{e.preventDefault();
+  if(!db||!me){$('msg').textContent='ยังบันทึกไม่ได้ ต้องเข้าสู่ระบบ Claude และมีสิทธิ์ร่วมใช้งานหน้านี้';return}
+  $('go').disabled=true;beep(3);
+  try{await db.doc('players/'+me).set({mode,uid:$('uid').value,t:Date.now()});$('msg').textContent='ลงชื่อแล้ว'}
+  catch(err){$('msg').textContent='ลงชื่อไม่สำเร็จ บัญชีนี้อาจไม่มีสิทธิ์บันทึก ลองใหม่หรือติดต่อเจ้าของเว็บ'}
+  $('go').disabled=false};
+$('cancel').onclick=async()=>{try{await db.doc('players/'+me).delete();$('msg').textContent='ยกเลิกแล้ว'}catch(e){$('msg').textContent='ยกเลิกไม่สำเร็จ ลองอีกครั้ง'}};
+render();
+(async()=>{
+  const off=()=>$('msg').textContent='โหลดรายชื่อไม่ได้ ลองเข้าสู่ระบบ Claude แล้วเปิดใหม่';
+  if(!window.claude)return off();
+  db=await claude.use('db');const u=await claude.use('user');
+  if(!db||!u)return off();
+  me=await u.id();
+  db.collection('players').onSnapshot(s=>{
+    players=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.t-b.t);
+    $('msg').textContent='';render()},off);
+})();
+</script>
+</body>
+</html>
